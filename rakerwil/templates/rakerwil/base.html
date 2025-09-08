@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}RAKERWIL Analytics{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.datatables.net/v/bs5/dt-2.0.7/datatables.min.css"/>
+  <script defer src="https://cdn.datatables.net/v/bs5/dt-2.0.7/datatables.min.js"></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="bg-gradient-to-br from-blue-50 via-white to-indigo-50 min-h-screen text-gray-800">
+  <header class="sticky top-0 z-10 bg-white/80 backdrop-blur border-b">
+    <div class="mx-auto max-w-7xl px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 text-white grid place-items-center font-bold">R</div>
+        <span class="font-semibold">RAKERWIL Analytics</span>
+      </div>
+      <nav class="flex gap-5 text-sm">
+        <a class="hover:text-blue-600" href="{% url 'form_input' %}">Form</a>
+        {% if request.user.is_authenticated and request.user.is_staff %}
+          <a class="hover:text-blue-600" href="{% url 'admin_dashboard' %}">Admin</a>
+          <a class="hover:text-blue-600" href="{% url 'explorer' %}">Explorer</a>
+          <a class="hover:text-blue-600" href="{% url 'feedback_detail' %}">Feedback</a>
+          <a class="hover:text-red-600" href="{% url 'logout' %}">Logout</a>
+        {% else %}
+          <a class="hover:text-blue-600" href="{% url 'login' %}">Login</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6">
+    {% if messages %}
+      <div class="mb-4 space-y-2">
+        {% for m in messages %}
+          <div class="px-4 py-3 rounded border-l-4
+              {% if m.tags == 'error' %}bg-red-50 border-red-500 text-red-700
+              {% elif m.tags == 'success' %}bg-emerald-50 border-emerald-500 text-emerald-700
+              {% else %}bg-blue-50 border-blue-500 text-blue-700{% endif %}">
+            {{ m }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,314 @@
+{% load static %}
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Form Survey RAKERWIL</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#f6f7fb; --card:#fff; --line:#e9eef5; --muted:#6b7280;
+      --shadow:0 10px 30px rgba(17,24,39,.07); --radius:16px; --danger:#dc2626;
+      --grad:linear-gradient(90deg,#0ea5e9,#2563eb 60%,#7c3aed);
+    }
+    body{background:var(--bg)}
+    .wrap{max-width:1100px;margin:auto}
+    .heading{font-weight:900; letter-spacing:.3px; margin:26px 0 18px;
+      background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent}
+    .cardy{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+      box-shadow:var(--shadow); padding:20px 18px 16px;}
+    .req:after{content:" *"; color:var(--danger)}
+    .hint{color:var(--muted); font-size:.9rem}
+    .vgroup{position:relative}
+    .is-invalid{border-color:var(--danger)!important; box-shadow:0 0 0 .2rem rgba(220,38,38,.12)!important; background:#fff!important}
+    .invalid-icon{position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--danger); display:none; width:22px; height:22px;
+      align-items:center; justify-content:center; cursor:help}
+    .invalid-icon.show{display:inline-flex}
+    .vgroup input.form-control,.vgroup select.form-select,.vgroup textarea.form-control{padding-right:2.2rem}
+    /* Recap */
+    .recap{background:var(--card); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); padding:18px}
+    .recap .title{font-weight:800; margin-bottom:6px; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent}
+    .stars i{font-size:1.25rem; margin-right:2px}
+    .tag{display:inline-block; padding:.2rem .55rem; background:#eef2ff; border-radius:999px; font-size:.8rem}
+    .kv{margin:.2rem 0} .kv .k{color:var(--muted); width:170px} .kv .v{font-weight:600}
+  </style>
+</head>
+<body>
+  <div class="wrap px-3 px-sm-4 px-md-3">
+    <h1 class="heading">Form Feedback Internal Meeting FIFGROUP</h1>
+
+    <!-- ===== Recap: MUNCUL hanya setelah modal "Tutup" ===== -->
+    <div id="recapBox" class="recap mb-4" style="display:none">
+      <div class="d-flex align-items-start justify-content-between">
+        <div>
+          <div class="title">Terima kasih! 🎉</div>
+          <div class="text-secondary">Respons Anda sudah direkam. Berikut ringkasannya:</div>
+        </div>
+        <span class="tag">#Terkirim</span>
+      </div>
+      <hr class="my-3">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="kv d-flex"><div class="k">Provinsi</div><div class="v" id="r_area">-</div></div>
+          <div class="kv d-flex"><div class="k">Periode</div><div class="v" id="r_period">-</div></div>
+          <div class="kv d-flex align-items-center">
+            <div class="k">Rating</div>
+            <div class="v d-flex align-items-center gap-2">
+              <span id="r_rating_text">-</span>
+              <span class="stars" id="r_stars" aria-label="Rating bintang"></span>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="kv d-flex"><div class="k">1 Kata</div><div class="v" id="r_one">-</div></div>
+          <div class="kv d-flex"><div class="k">Paling Berkesan</div><div class="v" id="r_mem">-</div></div>
+        </div>
+      </div>
+      <div class="mt-3">
+        <div class="k mb-1">Review / Kritik &amp; Saran</div>
+        <div id="r_rev" class="p-3 border rounded" style="background:#fafbfd"></div>
+      </div>
+      <div class="d-flex justify-content-end gap-2 mt-3">
+        <button id="recapEdit" class="btn btn-outline-secondary">Edit jawaban</button>
+        <button id="recapNew" class="btn btn-primary">Kirim jawaban lain</button>
+      </div>
+    </div>
+
+    {% if messages %}
+      <div class="mb-3">
+        {% for m in messages %}
+          <div class="alert {% if m.tags %}alert-{{ m.tags }}{% else %}alert-info{% endif %} mb-2">{{ m }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <!-- ===== FORM dibungkus supaya bisa di-hide saat recap ===== -->
+    <div id="formBox">
+      <form method="post" id="surveyForm" class="cardy mb-5" action="{% url 'rakerwil:form_input' %}" novalidate>
+        {% csrf_token %}
+
+        <!-- ROW 1 -->
+        <div class="row g-3">
+          <div class="col-lg-5 vgroup">
+            <label class="form-label req">Provinsi</label>
+            <select name="area" class="form-select" required>
+              <option value="" disabled selected>(Pilih provinsi)</option>
+              {% for p in provinces %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+            </select>
+            <span class="invalid-icon" data-bs-toggle="tooltip"><i class="bi bi-exclamation-circle-fill"></i></span>
+          </div>
+
+          <div class="col-lg-3 col-md-6 vgroup">
+            <label class="form-label req">Rating (1–10)</label>
+            <input type="number" name="rating" class="form-control" min="1" max="10" placeholder="e.g. 8" required>
+            <span class="invalid-icon" data-bs-toggle="tooltip"><i class="bi bi-exclamation-circle-fill"></i></span>
+          </div>
+
+          <div class="col-lg-4">
+            <label class="form-label req">Periode (Bulan / Tahun)</label>
+            <div class="row g-2">
+              <div class="col-6 vgroup">
+                <select class="form-select" id="survey_month" name="survey_month" required>
+                  <option value="" selected disabled>(Bulan)</option>
+                  <option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option>
+                  <option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option>
+                  <option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option>
+                  <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+                </select>
+                <span class="invalid-icon" data-bs-toggle="tooltip"><i class="bi bi-exclamation-circle-fill"></i></span>
+              </div>
+              <div class="col-6 vgroup">
+                <select class="form-select" id="survey_year" name="survey_year" required>
+                  <option value="" selected disabled>(Tahun)</option>
+                  <option>2021</option><option>2022</option><option>2023</option><option>2024</option><option>2025</option>
+                </select>
+                <span class="invalid-icon" data-bs-toggle="tooltip"><i class="bi bi-exclamation-circle-fill"></i></span>
+              </div>
+              <div class="form-text">Isi berdasarkan periode acara diselenggarakan.</div>
+            </div>
+          </div>
+        </div>
+
+        <hr class="my-4">
+
+        <!-- ROW 2 -->
+        <div class="row g-3">
+          <div class="col-md-6 vgroup">
+            <label class="form-label req">1 Kata untuk Keseluruhan Acara</label>
+            <input type="text" name="one_word" class="form-control" placeholder="Contoh: mantap" required>
+            <span class="invalid-icon" data-bs-toggle="tooltip"><i class="bi bi-exclamation-circle-fill"></i></span>
+          </div>
+          <div class="col-md-6 vgroup">
+            <label class="form-label req">Hal Paling Berkesan</label>
+            <input type="text" name="memorable_moment" class="form-control" placeholder="Contoh: ketemu narasumber A" required>
+            <span class="invalid-icon" data-bs-toggle="tooltip"><i class="bi bi-exclamation-circle-fill"></i></span>
+          </div>
+        </div>
+
+        <!-- ROW 3 -->
+        <div class="mt-3 vgroup">
+          <label class="form-label req">Berikan Review Acara secara lengkap (Kritik/Saran)</label>
+          <textarea name="review" id="review" rows="6" class="form-control" placeholder="Tulis pendapat Anda..." required></textarea>
+          <span class="invalid-icon" data-bs-toggle="tooltip"><i class="bi bi-exclamation-circle-fill"></i></span>
+          <div class="hint mt-1"><span id="wc">0</span> kata • Pastikan feedback jelas (hindari singkatan tdk/yg/dll).</div>
+        </div>
+
+        <div class="d-flex justify-content-end mt-4">
+          <button id="submitBtn" class="btn btn-primary px-4" type="submit">Kirim</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Terima Kasih -->
+  <div class="modal fade" id="thankModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="border-radius:16px">
+        <div class="modal-header">
+          <h5 class="modal-title">Terima kasih 🎉</h5>
+          <button class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2">Jawaban Anda sudah terkirim.</p>
+
+        </div>
+        <div class="modal-footer d-flex justify-content-end gap-2">
+          <button id="btnCloseThanks" type="button" class="btn btn-light" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Flag dari server: kirim True saat redirect sukses -->
+  <script>window.SHOW_THANKS = {{ show_thanks|yesno:"true,false" }};</script>
+
+  <script>
+    /* ===== VALIDATION ===== */
+    const TTget = el => bootstrap.Tooltip.getOrCreateInstance(el, {trigger:'hover focus', placement:'left'});
+    let triedSubmit = false;
+
+    function showErr(input, msg){
+      input.classList.add('is-invalid');
+      const icon = input.closest('.vgroup')?.querySelector('.invalid-icon');
+      if(icon){ icon.classList.add('show'); icon.setAttribute('title', msg||'Wajib diisi'); TTget(icon); }
+    }
+    function clearErr(input){
+      input.classList.remove('is-invalid');
+      const icon = input.closest('.vgroup')?.querySelector('.invalid-icon');
+      if(icon){ icon.classList.remove('show'); const t=bootstrap.Tooltip.getInstance(icon); if(t) t.dispose(); }
+    }
+    function validateField(input, reveal){
+      const name=input.name, val=(input.value||'').trim();
+      let ok=true, msg='';
+      if(!val){ ok=false; msg='Harus diisi'; }
+      else if(name==='rating'){ const n=Number(val); if(!(Number.isFinite(n)&&n>=1&&n<=10)){ ok=false; msg='1–10'; } }
+      else if(name==='review'){ const words=val.split(/\s+/).filter(Boolean).length; document.getElementById('wc').textContent=words; if(words<5){ ok=false; msg='Minimal 5 kata'; } }
+      if(reveal){ ok?clearErr(input):showErr(input,msg); } else { if(ok) clearErr(input); }
+      return ok;
+    }
+    function validateForm(revealUI){
+      const form=document.getElementById('surveyForm');
+      const inputs=form.querySelectorAll('input[required],select[required],textarea[required]');
+      let okAll=true, firstBad=null;
+      inputs.forEach(i=>{ const ok=validateField(i,revealUI); if(!ok && !firstBad) firstBad=i; okAll=okAll&&ok; });
+      if(!okAll && revealUI && firstBad){ firstBad.scrollIntoView({behavior:'smooth',block:'center'}); firstBad.focus(); }
+      return okAll;
+    }
+
+    // serialize/restore (untuk edit)
+    function serializeForm(f){
+      const data={}; f.querySelectorAll('input,select,textarea').forEach(el=>{ if(!el.name) return; if((el.type==='checkbox'||el.type==='radio')){ if(el.checked) data[el.name]=el.value; } else { data[el.name]=el.value; } });
+      return data;
+    }
+    function fillForm(f,data){ if(!data) return; f.querySelectorAll('input,select,textarea').forEach(el=>{ if(el.name && data[el.name]!==undefined){ el.value=data[el.name]; }}); document.getElementById('wc').textContent=(data.review||'').trim()? (data.review.trim().split(/\s+/).length):0; }
+    function clearForm(f){ f.reset(); document.getElementById('wc').textContent=0; }
+
+    // rating 1–10 → ikon bintang
+    function renderStars10to5(r10){
+      const box=document.getElementById('r_stars'); box.innerHTML='';
+      const v=Math.max(0,Math.min(10,Number(r10)||0)); const five=v/2; const full=Math.floor(five);
+      const half=(five-full)>=0.25 && (five-full)<0.75 ? 1:0; const empty=5-full-half;
+      for(let i=0;i<full;i++) box.insertAdjacentHTML('beforeend','<i class="bi bi-star-fill text-warning"></i>');
+      if(half) box.insertAdjacentHTML('beforeend','<i class="bi bi-star-half text-warning"></i>');
+      for(let i=0;i<empty;i++) box.insertAdjacentHTML('beforeend','<i class="bi bi-star text-warning"></i>');
+    }
+    const MONTH_ID={1:'Januari',2:'Februari',3:'Maret',4:'April',5:'Mei',6:'Juni',7:'Juli',8:'Agustus',9:'September',10:'Oktober',11:'November',12:'Desember'};
+    const periodText=(m,y)=> (MONTH_ID[+m]&&y)?`${MONTH_ID[+m]} ${y}`:'-';
+
+    // submit: validasi & simpan snapshot ke localStorage
+    const formEl=document.getElementById('surveyForm');
+    formEl.addEventListener('submit',e=>{
+      triedSubmit=true;
+      if(!validateForm(true)){ e.preventDefault(); return; }
+      try{ localStorage.setItem('lastSurveyData', JSON.stringify(serializeForm(formEl))); }catch(_){}
+    });
+    document.querySelectorAll('#surveyForm input,#surveyForm select,#surveyForm textarea').forEach(el=>{
+      ['input','change','blur'].forEach(ev=>el.addEventListener(ev, ()=>{ if(triedSubmit) validateField(el,true); }));
+    });
+    document.getElementById('review').addEventListener('input', e=>{
+      const words=(e.target.value.trim()? e.target.value.trim().split(/\s+/).length:0);
+      document.getElementById('wc').textContent=words;
+    });
+
+    // ===== Modal & Recap visibility rules =====
+    const recapBox=document.getElementById('recapBox');
+    const formBox=document.getElementById('formBox');
+    const thankModalEl=document.getElementById('thankModal');
+    const thankModal=new bootstrap.Modal(thankModalEl);
+    const btnEdit=document.getElementById('btnEdit');
+    const btnNew=document.getElementById('btnNew');
+
+    // Muncul otomatis setelah redirect sukses
+    if (window.SHOW_THANKS) { thankModal.show(); }
+
+    // tombol modal: tidak menampilkan recap; langsung ke form
+    btnEdit?.addEventListener('click', ()=>{
+      try{ const raw=localStorage.getItem('lastSurveyData'); if(raw) fillForm(formEl, JSON.parse(raw)); }catch(_){}
+      recapBox.style.display='none'; formBox.style.display='block';
+      thankModal.hide(); formBox.scrollIntoView({behavior:'smooth'}); formEl.querySelector('input,select,textarea')?.focus();
+    });
+    btnNew?.addEventListener('click', ()=>{
+      clearForm(formEl);
+      recapBox.style.display='none'; formBox.style.display='block';
+      thankModal.hide(); formBox.scrollIntoView({behavior:'smooth'}); formEl.querySelector('input,select,textarea')?.focus();
+    });
+
+    // Saat modal beneran ditutup (Tutup/backdrop) → tampilkan recap & SEmbunyikan form
+    function populateRecap(){
+      const raw=localStorage.getItem('lastSurveyData'); if(!raw) return false;
+      let d; try{ d=JSON.parse(raw);}catch(_){return false;}
+      document.getElementById('r_area').textContent=d.area||'-';
+      document.getElementById('r_period').textContent=periodText(d.survey_month,d.survey_year);
+      document.getElementById('r_rating_text').textContent=d.rating?`${d.rating}/10`:'-';
+      renderStars10to5(d.rating);
+      document.getElementById('r_one').textContent=d.one_word||'-';
+      document.getElementById('r_mem').textContent=d.memorable_moment||'-';
+      document.getElementById('r_rev').textContent=d.review||'-';
+      return true;
+    }
+    thankModalEl.addEventListener('hidden.bs.modal', ()=>{
+      if (populateRecap()){
+        formBox.style.display='none';
+        recapBox.style.display='block';
+        recapBox.scrollIntoView({behavior:'smooth'});
+      }
+    });
+
+    // tombol di dalam recap
+    document.getElementById('recapEdit').addEventListener('click', ()=>{
+      try{ const raw=localStorage.getItem('lastSurveyData'); if(raw) fillForm(formEl, JSON.parse(raw)); }catch(_){}
+      recapBox.style.display='none'; formBox.style.display='block';
+      formBox.scrollIntoView({behavior:'smooth'}); formEl.querySelector('input,select,textarea')?.focus();
+    });
+    document.getElementById('recapNew').addEventListener('click', ()=>{
+      clearForm(formEl);
+      recapBox.style.display='none'; formBox.style.display='block';
+      formBox.scrollIntoView({behavior:'smooth'}); formEl.querySelector('input,select,textarea')?.focus();
+    });
+  </script>
+</body>
+</html>

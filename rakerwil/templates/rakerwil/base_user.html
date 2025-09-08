@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>RAKERWIL Sentiment Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+  <script defer src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+</head>
+<body class="bg-gradient-to-tr from-blue-50 via-white to-indigo-50 min-h-screen text-gray-800">
+  <div class="flex">
+    <!-- Sidebar -->
+    <aside class="fixed top-0 left-0 h-screen w-64 bg-white/90 backdrop-blur-lg shadow-2xl p-6 z-20">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-extrabold text-2xl grid place-items-center">R</div>
+        <h2 class="text-2xl font-extrabold tracking-wide">RAKERWIL</h2>
+      </div>
+
+      <!-- Dataset selector -->
+      <div class="mb-6">
+        {% with active=request.session.dataset|default:'rakerwil' %}
+          <div class="text-xs text-gray-500 mb-1">Dataset</div>
+          <div class="relative">
+            <button id="dsBtn" class="w-full px-3 py-2 bg-white border rounded-xl text-sm flex justify-between items-center">
+              <span>
+                {% if active == 'rakerwil' %}RAKERWIL{% elif active == 'rakercab' %}RAKERCAB{% else %}RAPIM{% endif %}
+              </span>
+              <span>▾</span>
+            </button>
+            <div id="dsMenu" class="hidden absolute mt-2 w-full bg-white rounded-xl shadow border z-10">
+              <a class="block px-3 py-2 text-sm hover:bg-gray-50" href="{% url 'set_dataset' 'rakerwil' %}?next={{ request.get_full_path|urlencode }}">RAKERWIL</a>
+              <a class="block px-3 py-2 text-sm hover:bg-gray-50" href="{% url 'set_dataset' 'rakercab' %}?next={{ request.get_full_path|urlencode }}">RAKERCAB</a>
+              <a class="block px-3 py-2 text-sm hover:bg-gray-50" href="{% url 'set_dataset' 'rapim' %}?next={{ request.get_full_path|urlencode }}">RAPIM</a>
+            </div>
+          </div>
+        {% endwith %}
+      </div>
+
+      <nav class="space-y-2">
+        {% if request.user.is_staff %}
+          <a href="{% url 'admin_dashboard' %}" class="flex items-center gap-3 p-3 rounded-xl text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition">📊 Admin Dashboard</a>
+          <a href="{% url 'explorer' %}" class="flex items-center gap-3 p-3 rounded-xl text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition">👁️ Explorer</a>
+          <a href="{% url 'feedback_detail' %}" class="flex items-center gap-3 p-3 rounded-xl text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition">💬 Feedback Detail</a>
+        {% else %}
+          <a href="{% url 'dashboard' %}" class="flex items-center gap-3 p-3 rounded-xl text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 transition">🏠 Dashboard</a>
+          <a href="{% url 'form_input' %}" class="flex items-center gap-3 p-3 rounded-xl text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 transition">📝 Isi Survey</a>
+        {% endif %}
+        <a href="{% url 'logout' %}" class="flex items-center gap-3 p-3 rounded-xl text-gray-700 hover:bg-red-100 hover:text-red-600 transition">🚪 Logout</a>
+      </nav>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 ml-64 p-8">
+      {% if messages %}
+        <div class="space-y-3 mb-6">
+          {% for message in messages %}
+            <div class="p-4 rounded-xl border-l-4
+                        {% if message.tags == 'error' %} bg-red-50 text-red-700 border-red-500
+                        {% elif message.tags == 'success' %} bg-emerald-50 text-emerald-700 border-emerald-500
+                        {% else %} bg-blue-50 text-blue-700 border-blue-500 {% endif %}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <script>
+    if (window.AOS) AOS.init({ duration: 900, easing: 'ease-out', once: true });
+    const btn = document.getElementById('dsBtn');
+    const menu = document.getElementById('dsMenu');
+    if (btn && menu) {
+      btn.addEventListener('click', () => menu.classList.toggle('hidden'));
+      document.addEventListener('click', e => {
+        if (!btn.contains(e.target) && !menu.contains(e.target)) menu.classList.add('hidden');
+      });
+    }
+  </script>
+</body>
+</html>

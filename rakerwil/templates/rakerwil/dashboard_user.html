@@ -1,0 +1,80 @@
+<!-- rakerwil/templates/rakerwil/dashboard_user.html -->
+{% extends 'rakerwil/base.html' %}
+{% block title %}Dashboard (Publik){% endblock %}
+{% block content %}
+<h1 class="text-3xl font-bold mb-4">Ringkasan (Publik)</h1>
+
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-sm text-gray-500">Total Survei</div>
+    <div class="text-3xl font-bold">{{ kpi.total }}</div>
+  </div>
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-sm text-gray-500">Rata-rata Rating</div>
+    <div class="text-3xl font-bold">{{ kpi.avg }}</div>
+  </div>
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-sm text-gray-500">% Non-Positif</div>
+    <div class="text-3xl font-bold">{{ kpi.non_pos_pct }}%</div>
+  </div>
+</div>
+
+<div class="bg-white rounded-2xl shadow overflow-hidden">
+  <div id="map" style="height: 480px;"></div>
+</div>
+
+{{ area_data|json_script:"area-data" }}
+
+<!-- Leaflet CDN -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+(function() {
+  const rows = JSON.parse(document.getElementById('area-data').textContent || "[]");
+
+  // init map
+  const map = L.map('map').setView([-2.5, 118.0], 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OSM'
+  }).addTo(map);
+
+  function markerColor(pos, neg) {
+    if (pos > neg) return '#3b82f6'; // blue
+    if (neg > pos) return '#ef4444'; // red
+    return '#f59e0b'; // amber (imbang)
+    }
+
+  rows.forEach(r => {
+    const coordMap = {{ AREA_COORDS|default:"" }}; // tidak dipakai (server-side), pakai API ringan di bawah
+  });
+
+  // karena kita tidak render coords dari server, pakai endpoint minimal dari views (hardcoded di server).
+  // Render marker via fetch kecil di bawah: kita pakai switch client-side untuk area umum:
+  const coordFor = (name) => {
+    const a = (name || 'UNKNOWN').toUpperCase();
+    switch (a) {
+      case 'KALBAR': return {lat:-0.2788,lng:111.4753};
+      case 'KALSELTENG': return {lat:-2.2,lng:113.9};
+      case 'JABAR': return {lat:-6.8892,lng:107.6405};
+      case 'JAKARTA': return {lat:-6.2,lng:106.816666};
+      case 'JATIM': return {lat:-7.5361,lng:112.2384};
+      default: return {lat:-2.5,lng:118.0};
+    }
+  };
+
+  rows.forEach(a => {
+    const {lat,lng} = coordFor(a.area);
+    const col = markerColor(a.positif, a.negatif);
+    const icon = L.divIcon({
+      className: 'custom-marker',
+      html: `<div style="background:${col};color:white;padding:6px 10px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.2);font-weight:700">
+               ${a.area}<br><span style="font-size:12px">POS ${a.positif} • NEG ${a.negatif}</span>
+             </div>`
+    });
+    L.marker([lat,lng], {icon}).addTo(map)
+      .bindPopup(`<b>${a.area}</b><br/>Positif: ${a.positif}<br/>Negatif: ${a.negatif}`);
+  });
+})();
+</script>
+{% endblock %}

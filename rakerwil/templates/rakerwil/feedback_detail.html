@@ -1,0 +1,352 @@
+{% load static %}
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Feedback — Dashboard & Detail</title>
+
+  <!-- Bootstrap 5 + DataTables -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.datatables.net/2.0.8/css/dataTables.bootstrap5.min.css"/>
+
+  <style>
+    :root{
+      --bg:#f6f7fb; --panel:#ffffff; --muted:#6b7280; --shadow:0 12px 28px rgba(17,24,39,.06);
+      --primary:#2563eb; --green:#16a34a; --red:#ef4444;
+    }
+    body{background:var(--bg)}
+    .heading{
+      font-weight:900; letter-spacing:.2px; margin-bottom:1rem;
+      background:linear-gradient(90deg,#0ea5e9 0%, #2563eb 60%, #7c3aed 100%);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+    }
+    .panel{background:var(--panel); border-radius:14px; padding:16px; box-shadow:var(--shadow)}
+    .panel h6{font-weight:700}
+    .kpi{background:var(--panel); border-radius:14px; padding:14px; box-shadow:var(--shadow)}
+    .kpi-title{font-size:.9rem; color:var(--muted)}
+    .kpi-value{font-size:1.8rem; font-weight:800}
+    .kpi-pos{color:var(--green)} .kpi-neg{color:var(--red)}
+    .h-260{height:260px}
+    .wc-box{height:260px; border:1px dashed #e5e7eb; border-radius:10px; background:#fff}
+    .badge-pos{background:#16a34a}
+    .badge-neg{background:#dc2626}
+    .badge-amb{background:#f59e0b; color:#111}
+  </style>
+</head>
+
+<body class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="heading mb-0">Feedback — Dashboard & Detail</h1>
+    <a class="btn btn-outline-primary" href="?export=csv">Export CSV</a>
+  </div>
+
+  <!-- KPI -->
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+      <div class="kpi text-center">
+        <div class="kpi-title">Total Feedback</div>
+        <div id="kpiTotal" class="kpi-value">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi text-center">
+        <div class="kpi-title">Positif</div>
+        <div id="kpiPos" class="kpi-value kpi-pos">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi text-center">
+        <div class="kpi-title">Negatif</div>
+        <div id="kpiNeg" class="kpi-value kpi-neg">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi text-center">
+        <div class="kpi-title">Avg Rating</div>
+        <div id="kpiAvg" class="kpi-value">0.00</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="row g-3 mb-3">
+    <div class="col-lg-6">
+      <div class="panel">
+        <h6 class="mb-2">Komposisi Sentimen</h6>
+        <canvas id="donut" class="w-100 h-260"></canvas>
+        <small class="text-muted d-block mt-2">Biru = Positif, Merah = Negatif</small>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="panel">
+        <h6 class="mb-2">Tren 14 Hari</h6>
+        <canvas id="trend" class="w-100 h-260"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-lg-6">
+      <div class="panel">
+        <h6 class="mb-2">Top 10 Provinsi (Stacked)</h6>
+        <canvas id="barProv" class="w-100 h-260"></canvas>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="panel">
+        <h6 class="mb-2">Word Cloud</h6>
+        <div class="row g-2">
+          <div class="col-6"><div id="wc-pos" class="wc-box"></div></div>
+          <div class="col-6"><div id="wc-neg" class="wc-box"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABEL -->
+  <div class="panel">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h6 class="mb-0">Daftar Feedback</h6>
+      <small class="text-muted">Klik judul kolom untuk sort</small>
+    </div>
+    <div class="table-responsive">
+      <table id="tbl" class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Tanggal</th>
+            <th>Periode</th>
+            <th>Area</th>
+            <th>Rating</th>
+            <th>Sentimen</th>
+            <th>Prob POS</th>
+            <th>1 Kata</th>
+            <th>Berkesan</th>
+            <th>Review</th>
+            <th></th>
+            <th>Predict</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
+      <!-- Modal Detail -->
+      <div class="modal fade" id="mDetail" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+          <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Detail</h5>
+              <button class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body" id="md-body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+  <script src="https://cdn.jsdelivr.net/npm/wordcloud@1.2.2/src/wordcloud2.js"></script>
+  <script src="https://cdn.datatables.net/2.0.8/js/dataTables.min.js"></script>
+  <script src="https://cdn.datatables.net/2.0.8/js/dataTables.bootstrap5.min.js"></script>
+
+  <script>
+    /* ====== DATA DARI SERVER ====== */
+    const donut       = {{ donut_json|safe }};
+    const trendLabels = {{ trend_labels_json|safe }};
+    const trendPos    = {{ trend_pos_json|safe }};
+    const trendNeg    = {{ trend_neg_json|safe }};
+    const barLabels   = {{ bar_labels_json|safe }};
+    const barPos      = {{ bar_pos_json|safe }};
+    const barNeg      = {{ bar_neg_json|safe }};
+    const barAmb      = {{ bar_amb_json|safe }};
+    const wcPos       = {{ wc_pos_json|safe }};
+    const wcNeg       = {{ wc_neg_json|safe }};
+    const rows        = {{ rows_json|safe }};
+  </script>
+
+  <script>
+    /* ---------- util ---------- */
+    const esc = (s) => (s ?? '').toString().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    const fmt = (n, d=2) => (Number.isFinite(+n) ? (+n).toFixed(d) : (n ?? ''));
+
+    function badgeSent(lab){
+      const map = {POS:'success', NEG:'danger', AMB:'warning'};
+      const text = (lab||'').toUpperCase();
+      return `<span class="badge bg-${map[text]||'secondary'}${text==='AMB'?' text-dark':''}">${text||'-'}</span>`;
+    }
+
+    /* ---------- Periode helper (STRICT dari form; multi-alias) ---------- */
+    const MONTH_ID = {
+      1:'Januari',2:'Februari',3:'Maret',4:'April',5:'Mei',6:'Juni',
+      7:'Juli',8:'Agustus',9:'September',10:'Oktober',11:'November',12:'Desember'
+    };
+    function pickInt(v){
+      if (v === undefined || v === null || v === '') return null;
+      const n = Number(v);
+      return Number.isInteger(n) ? n : null;
+    }
+    function buildPeriod(r){
+      // dukung berbagai nama key dari backend
+      const m = pickInt(r?.survey_month ?? r?.bulan ?? r?.month ?? r?.periode_bulan ?? r?.period_month);
+      const y = pickInt(r?.survey_year  ?? r?.tahun ?? r?.year  ?? r?.periode_tahun ?? r?.period_year);
+      if (m && y && MONTH_ID[m]) return `${MONTH_ID[m]} ${y}`;
+      // kalau backend sudah kirim string jadi-jadian (tetap dari form)
+      if (typeof r?.period === 'string' && r.period.trim()) return r.period.trim();
+      if (typeof r?.periode === 'string' && r.periode.trim()) return r.periode.trim();
+      // TIDAK ada fallback ke r.date
+      return '-';
+    }
+
+    /* ---------- KPI ---------- */
+    function updateKPI(){
+      const total = (rows||[]).length;
+      const pos   = Number(donut?.pos || 0);
+      const neg   = Number(donut?.neg || 0);
+      const ratings = (rows||[]).map(r => Number(r.rating)).filter(n => Number.isFinite(n));
+      const avg = ratings.length ? (ratings.reduce((a,b)=>a+b,0)/ratings.length) : 0;
+
+      document.getElementById('kpiTotal')?.replaceChildren(document.createTextNode(total));
+      document.getElementById('kpiPos')  ?.replaceChildren(document.createTextNode(pos));
+      document.getElementById('kpiNeg')  ?.replaceChildren(document.createTextNode(neg));
+      document.getElementById('kpiAvg')  ?.replaceChildren(document.createTextNode(avg.toFixed(2)));
+    }
+
+    /* ---------- Charts ---------- */
+    function makeCharts(){
+      const fixedOpts = { responsive:false, animation:false, maintainAspectRatio:false, resizeDelay:0 };
+
+      if (document.getElementById('donut')) {
+        new Chart(document.getElementById('donut').getContext('2d'), {
+          type:'doughnut',
+          data:{ labels:['Positif','Negatif'], datasets:[{ data:[Number(donut?.pos||0), Number(donut?.neg||0)] }] },
+          options:{...fixedOpts, plugins:{legend:{position:'bottom'}}}
+        });
+      }
+
+      if (document.getElementById('trend')) {
+        new Chart(document.getElementById('trend').getContext('2d'), {
+          type:'line',
+          data:{
+            labels: Array.isArray(trendLabels)&&trendLabels.length? trendLabels : ['-'],
+            datasets:[
+              {label:'Positif', data: trendPos || [], borderWidth:2, tension:.3, pointRadius:2},
+              {label:'Negatif', data: trendNeg || [], borderWidth:2, tension:.3, pointRadius:2}
+            ]
+          },
+          options:{...fixedOpts, scales:{y:{beginAtZero:true}}}
+        });
+      }
+
+      if (document.getElementById('barProv')) {
+        new Chart(document.getElementById('barProv').getContext('2d'), {
+          type:'bar',
+          data:{
+            labels: barLabels || [],
+            datasets:[
+              {label:'Positif', data:barPos||[], stack:'s'},
+              {label:'Negatif', data:barNeg||[], stack:'s'},
+              {label:'Ambigu',  data:barAmb||[], stack:'s'},
+            ]
+          },
+          options:{...fixedOpts, scales:{x:{stacked:true}, y:{stacked:true, beginAtZero:true}}}
+        });
+      }
+
+      try { const el=document.getElementById('wc-pos'); if(el) WordCloud(el,{ list: wcPos||[], gridSize:8, weightFactor:3 }); } catch(e){}
+      try { const el=document.getElementById('wc-neg'); if(el) WordCloud(el,{ list: wcNeg||[], gridSize:8, weightFactor:3, color:'#dc2626' }); } catch(e){}
+    }
+
+    /* ---------- Predict (SVM bila ada; fallback heuristik) ---------- */
+    function ratingToScore(r){
+      if (!Number.isFinite(+r)) return 0;
+      return Math.max(-1, Math.min(1, ((+r) - 5.5)/4.5));
+    }
+    function labelToScore(lbl, probPos){
+      const p = Number.isFinite(+probPos) ? +probPos : 0.5;
+      const L = (lbl||'AMB').toUpperCase();
+      if (L==='POS') return Math.max(0, Math.min(1, (p-0.5)/0.5));
+      if (L==='NEG') return -Math.max(0, Math.min(1, ((1-p)-0.5)/0.5));
+      return 0;
+    }
+    function buildPredictCell(r){
+      let label = r.predict_label, score = r.predict_score, color = r.predict_color, note = r.predict_note;
+      if (label==null || score==null || color==null){
+        const sRate = ratingToScore(r.rating);
+        const sTxt  = labelToScore(r.sentiment, r.prob_pos);
+        const sim   = 1 - (Math.abs(sRate - sTxt)/2);
+        score = Math.round(Math.max(0,Math.min(1,sim))*100);
+        if (score>=70){ label='Sesuai'; color='success'; }
+        else if(score>=40){ label='Meragukan'; color='warning'; }
+        else { label='Tidak Sesuai'; color='danger'; }
+        const rateDesc = Number.isFinite(+r.rating) ? `rating ${+r.rating>=8?'tinggi':(+r.rating>=6?'cukup':(+r.rating>=4?'sedang':'rendah'))} (${r.rating})` : 'rating kosong';
+        const txtDesc  = (sTxt>0.2?'teks cenderung positif':(sTxt<-0.2?'teks cenderung negatif':'teks netral/ambigu'));
+        note = `${rateDesc}; ${txtDesc}`;
+      }
+      return `
+        <span class="badge bg-${esc(color||'secondary')}">${esc(label||'-')} ${Number.isFinite(+score)? +score : '-' }%</span>
+        <div class="text-muted small">${esc(note||'')}</div>
+      `;
+    }
+
+    /* ---------- Table ---------- */
+    function buildTable(){
+      const tbody = document.querySelector('#tbl tbody');
+      if (!tbody) return;
+      tbody.innerHTML = (rows||[]).map(r => `
+        <tr>
+          <td>${r.id}</td>
+          <td>${esc(r.date || '')}</td>
+          <td>${esc(buildPeriod(r))}</td>
+          <td>${esc(r.area || '')}</td>
+          <td>${r.rating ?? ''}</td>
+          <td>${badgeSent(r.sentiment)}</td>
+          <td>${fmt(r.prob_pos)}</td>
+          <td>${esc(r.one_word || '')}</td>
+          <td>${esc(r.memorable || r.memorable_moment || '')}</td>
+          <td>${esc(r.review || '')}</td>
+          <td><button class="btn btn-sm btn-outline-primary" data-id="${r.id}">Detail</button></td>
+          <td>${buildPredictCell(r)}</td>
+        </tr>
+      `).join('');
+
+      new DataTable('#tbl', { order:[[0,'desc']], pageLength:10 });
+    }
+
+    /* ---------- Modal Detail ---------- */
+    function initModal(){
+      const modal = document.getElementById('mDetail');
+      if (!modal) return;
+      const modalEl = new bootstrap.Modal(modal);
+      document.querySelector('#tbl')?.addEventListener('click', e=>{
+        const btn = e.target.closest('button[data-id]');
+        if(!btn) return;
+        const id = +btn.dataset.id;
+        const r = (rows||[]).find(x=>x.id===id);
+        if(!r) return;
+        const kw = (r.kw||[]).map(k=>`<span class="badge text-bg-secondary me-1">${esc(k)}</span>`).join(' ');
+        document.getElementById('md-body').innerHTML = `
+          <div class="mb-2"><b>ID</b>: ${r.id}</div>
+          <div class="mb-2"><b>Periode</b>: ${esc(buildPeriod(r))}</div>
+          <div class="mb-2"><b>Area</b>: ${esc(r.area || '')}</div>
+          <div class="mb-2"><b>Rating</b>: ${r.rating ?? '-'}</div>
+          <div class="mb-2"><b>Label</b>: ${esc(r.sentiment||'')} &nbsp; <b>ProbPOS</b>: ${fmt(r.prob_pos)}</div>
+          <div class="mb-2"><b>1 Kata</b>: ${esc(r.one_word||'')}</div>
+          <div class="mb-2"><b>Hal Paling Berkesan</b>: ${esc(r.memorable || r.memorable_moment || '')}</div>
+          <div class="mb-2"><b>Kata berpengaruh</b>: ${kw || '-'}</div>
+          <div class="mb-2"><b>Review</b>:<br><pre class="mt-2" style="white-space:pre-wrap">${esc(r.review||'')}</pre></div>
+        `;
+        modalEl.show();
+      });
+    }
+
+    /* ---------- boot ---------- */
+    window.addEventListener('load', ()=>{
+      updateKPI();
+      makeCharts();
+      buildTable();
+      initModal();
+    });
+  </script>
+</body>
+</html>

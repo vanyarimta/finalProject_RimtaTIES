@@ -1,0 +1,710 @@
+{% load static %}
+
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Overview — 1-Look</title>
+  <link rel="icon" href="data:,">
+
+  <!-- Bootstrap -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+  <style>
+    :root{
+      --bg:#f6f7fb;--card:#fff;--muted:#6b7280;--shadow:0 10px 28px rgba(17,24,39,.06);
+      --green:#16a34a;--red:#ef4444;--amber:#f59e0b
+    }
+    body{background:var(--bg)}
+    .heading{
+      font-weight:900;letter-spacing:.2px;margin-bottom:1rem;
+      background:linear-gradient(90deg,#0ea5e9,#2563eb 60%,#7c3aed);
+      -webkit-background-clip:text;background-clip:text;color:transparent
+    }
+    .panel{background:var(--card);border-radius:14px;padding:16px;box-shadow:var(--shadow); overflow:hidden}
+    .kpi-card{background:var(--card);box-shadow:var(--shadow);border-radius:14px;padding:14px}
+    .kpi-title{font-size:.9rem;color:var(--muted)}
+    .kpi-value{font-size:1.8rem;font-weight:800}
+    .kpi-pos{color:var(--green)} .kpi-neg{color:var(--red)}
+    .chip{padding:.35rem .7rem;border-radius:999px;background:#eef2ff;color:#3730a3;border:1px solid #e0e7ff}
+    .chip-filter{
+      background:#eef2ff;border:1px solid #e0e7ff;border-radius:999px;
+      padding:.25rem .55rem;font-weight:700;color:#3730a3;margin-right:auto
+    }
+    .chip-filter button{border:0;background:transparent;margin-left:.25rem;cursor:pointer}
+
+
+    /* --- map & chart sizing --- */
+    .h-360{height:360px}
+    .h-260{height:260px}
+    .chart-box{height:240px}
+    .chart-box canvas{width:100% !important;height:100% !important;display:block}
+    #map{height:100%;border-radius:12px}
+
+    .scroll-y{max-height:240px;overflow:auto}
+    .badge-pos{background:#16a34a}.badge-neg{background:#ef4444}.badge-amb{background:#f59e0b;color:#111}
+
+    /* ===== Spotlight v2 ===== */
+    .spotlight {
+      background: linear-gradient(180deg,#ffffff, #f7faff);
+      border: 1px solid #e8ecf7;
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+    .spot-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px }
+    .spot-left  { display:flex; gap:12px; align-items:flex-start; flex:1 1 auto; }
+    .spot-quote {
+      width:36px; height:36px; border-radius:10px;
+      display:grid; place-items:center;
+      background:#eef2ff; color:#3730a3; font-weight:800;
+      box-shadow: inset 0 0 0 1px #e0e7ff;
+    }
+    .spot-msg {
+      background:#eef3f8; border:1px solid #e2e8f0; border-radius:14px;
+      padding:12px 14px; font-size:.95rem; line-height:1.35;
+    }
+    .spot-meta { color:#6b7280; margin-top:6px; font-size:.85rem }
+    .spot-right { min-width:220px; text-align:center; }
+    .spot-score { font-size:2.4rem; font-weight:800; line-height:1 }
+    .spot-pill  { display:inline-block; padding:.25rem .55rem; border-radius:999px; font-weight:700; font-size:.8rem }
+    .spot-pill.pos{ background:#dcfce7; color:#166534 }
+    .spot-pill.neg{ background:#fee2e2; color:#991b1b }
+    .spot-pill.amb{ background:#fef9c3; color:#92400e }
+
+    .meter { position:relative; height:8px; border-radius:999px; background:#eef2f7; overflow:hidden; margin-top:10px }
+    .meter > i { position:absolute; left:0; top:0; bottom:0; width:0%; background:linear-gradient(90deg,#ef4444,#f59e0b 40%,#16a34a 100%) }
+
+    .spot-ctrl { display:flex; justify-content:center; gap:6px; margin-top:8px }
+    .spot-btn { border:1px solid #e5e7eb; background:#fff; border-radius:8px; padding:4px 8px; font-weight:700 }
+    .spot-btn:hover{ background:#f8fafc }
+
+
+    /* Gauge label */
+    .gauge-wrap{position:relative;height:90px}
+    .agree-label{position:absolute;right:0;top:-4px;font-weight:800}
+  </style>
+</head>
+<body class="container-fluid px-0">
+
+  {% include "rakerwil/_navbar.html" %}
+
+  {% url 'rakerwil:explorer' as e_ns %}
+  {% url 'explorer'          as e_plain %}
+  {% with explorer_url=e_ns|default:e_plain|default:"/adm/explorer/" %}
+
+  <main class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h1 class="heading mb-0">Overview — Dashboard (1-Look)</h1>
+      <div class="d-flex align-items-center gap-3">
+        <span class="chip">Threshold sentimen: {{ best_threshold|default:0.60|floatformat:2 }} (Best)</span>
+        <a class="btn btn-outline-secondary" href="{{ explorer_url }}">Buka Explorer</a>
+        <a class="btn btn-primary" href="{{ explorer_url }}?export=csv">Export CSV</a>
+      </div>
+    </div>
+
+    <!-- KPI -->
+    <div class="row g-3 mb-3">
+      <div class="col-md-3"><div class="kpi-card text-center"><div class="kpi-title">Total</div><div class="kpi-value">{{ cards.total }}</div></div></div>
+      <div class="col-md-3"><div class="kpi-card text-center"><div class="kpi-title">Positif</div><div class="kpi-value kpi-pos">{{ cards.pos }}</div></div></div>
+      <div class="col-md-3"><div class="kpi-card text-center"><div class="kpi-title">Negatif</div><div class="kpi-value kpi-neg">{{ cards.neg }}</div></div></div>
+      <div class="col-md-3"><div class="kpi-card text-center"><div class="kpi-title">Avg Rating</div><div class="kpi-value">{{ cards.avg_rating }}</div></div></div>
+    </div>
+
+    <!-- ROW 1: MAP FULL WIDTH -->
+    <div class="row g-3 mb-3">
+      <div class="col-12">
+        <div class="panel h-360 d-flex flex-column">
+          <h6 class="mb-2">Sentimen per Provinsi (Peta)</h6>
+          <div id="map" class="flex-grow-1"></div>
+        </div>
+      </div>
+      <div class="col-lg-12">
+        <div class="panel h-120 d-flex flex-column justify-content-between">
+      
+          <div class="spotlight">
+            <div class="spot-head">
+              <h6 class="mb-0">Feedback Spotlight</h6>
+            
+              <!-- chip filter area (muncul saat ada filter) -->
+              <span id="spotFilterChip" class="chip-filter" style="display:none"></span>
+            
+              <div class="d-flex align-items-center gap-2">
+                <button id="btnPrev"  class="spot-btn" title="Sebelumnya">‹</button>
+                <button id="btnPlay"  class="spot-btn" title="Putar/Stop">▶</button>
+                <button id="btnNext"  class="spot-btn" title="Berikutnya">›</button>
+                <button id="btnPredict" class="btn btn-sm btn-primary">Predict</button>
+              </div>
+            </div>
+      
+            <div class="d-flex justify-content-between gap-3">
+              <!-- LEFT -->
+              <div class="spot-left">
+                <div class="spot-quote">“</div>
+                <div class="flex-grow-1">
+                  <div id="spot-text" class="spot-msg">—</div>
+                  <div id="spot-meta" class="spot-meta">Area — | Rating — | Prob POS —</div>
+                </div>
+              </div>
+      
+              <!-- RIGHT -->
+              <div class="spot-right">
+                <div id="spot-score" class="spot-score">—%</div>
+                <div id="spot-label" class="mt-1"></div>
+                <div class="meter"><i id="spot-meter"></i></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>      
+      </div>
+    </div>
+
+    
+
+    <!-- ROW 2: Spotlight + Tren + Mismatch + Gauge -->
+    <div class="row g-3 mb-3">
+      <div class="col-lg-6">
+        <div class="panel">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <h6 class="mb-0">Area by Label (Top 10, stacked)</h6>
+          </div>
+          <div class="chart-box"><canvas id="barProv"></canvas></div>
+          <div class="small text-muted mt-1">Label efektif (pakai threshold).</div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="panel">
+          <div class="d-flex justify-content-between align-items-center">
+            <h6 id="trendTitle" class="mb-1">Tren Per Tahun</h6>
+            <button id="btnBackTrend" class="btn btn-sm btn-outline-secondary" style="display:none">← Kembali Tren Tahunan</button>
+          </div>
+          <div class="chart-box flex-grow-1"><canvas id="trendCombo"></canvas></div>
+          <div class="small text-muted mt-1">Klik titik/label tahun untuk lihat tren per bulan di tahun itu.</div>
+        </div>
+      </div>
+
+
+      <div class="col-12">
+        <div class="panel">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <h6 class="mb-0">Overall Agreement %</h6>
+            <small class="text-muted">Rating ↔ Sentimen</small>
+          </div>
+          <div class="gauge-wrap">
+            <canvas id="agreeGauge"></canvas>
+            <div id="agreePctLabel" class="agree-label">—%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROW 3: Area by Label + Consistency -->
+    <div class="row g-3">
+      
+      <div class="col-lg-6">
+        <div class="panel">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <h6 class="mb-0">Consistency</h6>
+            <small class="text-muted">Kesesuaian rating ↔ sentimen</small>
+          </div>
+          <div class="row g-2 align-items-center">
+            <div class="col-6">
+              <!-- FIX overflow: chart-box + panel overflow:hidden + padding via layout -->
+              <div class="chart-box" style="height:240px">
+                <canvas id="consistDonut"></canvas>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="mb-2"><span class="badge bg-success">Sesuai</span> <b id="c-ok">0</b></div>
+              <div class="mb-2"><span class="badge bg-warning text-dark">Meragukan</span> <b id="c-mid">0</b></div>
+              <div class="mb-2"><span class="badge bg-danger">Tidak Sesuai</span> <b id="c-bad">0</b></div>
+              <div class="mt-2 small text-muted">Definisi sama dengan Explorer.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6">
+        <div class="panel">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <h6 class="mb-0">Top mismatches</h6>
+            <small class="text-muted">3 teratas terlihat; scroll untuk lainnya</small>
+          </div>
+          <div id="misList" class="list-group list-compact small scroll-y"></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+  {% endwith %}
+
+  <!-- libs -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+
+  <!-- data dari server -->
+  <script>
+    const cards = {{ cards|safe }};
+    const mapData = {{ map_data_json|safe }};
+    const barLabels = {{ bar_labels_json|safe }};
+    const barPos = {{ bar_pos_json|safe }};
+    const barNeg = {{ bar_neg_json|safe }};
+    const barAmb = {{ bar_amb_json|safe }};
+    const trendYearLabels = {{ trend_year_labels_json|safe }};
+    const trendYearPos    = {{ trend_year_pos_json|safe }};
+    const trendYearNeg    = {{ trend_year_neg_json|safe }};
+    const trendMonthByYear= {{ trend_month_by_year_json|safe }};
+
+    const rows = JSON.parse('{{ rows_json|default:"[]"|escapejs }}');
+    console.log("rows len:", (rows||[]).length, "sample row:", (rows||[])[0]);
+    const BEST_THRESHOLD = {{ best_threshold|default:0.60 }};
+    const AMBIG_BAND     = {{ ambig_band|default:0.10 }};
+
+  </script>
+
+  <script>
+    /* ------------- Helpers & consistency model ------------- */
+    const fmt=(n,d=2)=>Number.isFinite(+n)?(+n).toFixed(d):'-';
+    const badgeFor=(L)=> L==='POS'?'badge-pos':(L==='NEG'?'badge-neg':'badge-amb');
+
+    function labelFromProb(p,t,b){ const lo=t-b/2, hi=t+b/2; if(p>=hi) return 'POS'; if(p<=lo) return 'NEG'; return 'AMB'; }
+    function ratingScore(r){ if(!Number.isFinite(+r)) return 0; return Math.max(-1,Math.min(1,((+r)-5.5)/4.5)); }
+    function sentScore(lbl,prob){ const L=(lbl||'AMB').toUpperCase(), p=Number.isFinite(+prob)?+prob:0.5;
+      if(L==='POS') return Math.max(0,Math.min(1,(p-0.5)/0.5)); if(L==='NEG') return -Math.max(0,Math.min(1,((1-p)-0.5)/0.5)); return 0;
+    }
+    function consistencyPct(r){ const sR=ratingScore(r.rating); const eff=r._label_effective||r.sentiment; const sT=sentScore(eff,r.prob_pos);
+      const sim=1-Math.abs(sR-sT)/2; return Math.round(Math.max(0,Math.min(1,sim))*100);
+    }
+
+    function prepareRows(){
+      const T=BEST_THRESHOLD,B=AMBIG_BAND;
+      let ok=0,mid=0,bad=0,nonpos=0,devs=[];
+      for(const r of rows){
+        r._label_effective = labelFromProb(+r.prob_pos, T, B);
+        r._consistency     = consistencyPct(r);
+        if(r._consistency>=70) ok++; else if(r._consistency>=40) mid++; else bad++;
+        if(r._label_effective!=='POS') nonpos++;
+        const v=ratingScore(r.rating), vexp=sentScore(r._label_effective,r.prob_pos); devs.push(Math.abs(v-vexp));
+      }
+      return {
+        ok, mid, bad,
+        nonposPct: rows.length? Math.round(nonpos*100/rows.length):0,
+        agreePct: rows.length? Math.round(ok*100/rows.length):0,
+        avgDev: devs.length? (devs.reduce((a,b)=>a+b,0)/devs.length).toFixed(2):'0.00'
+      };
+    }
+
+    <!-- ------------- Leaflet Map (LOCKED TO INDONESIA) ------------- -->
+    // batas kasar wilayah RI (sekitar)
+    const ID_BOUNDS = L.latLngBounds(
+      L.latLng(-11.2, 94.9),
+      L.latLng(6.2, 141.0)
+    );
+
+    // Map dikunci pada bounding box Indonesia
+    const map = L.map('map', {
+      zoomControl: true,
+      scrollWheelZoom: true,
+      attributionControl: false,
+      minZoom: 4,          // cegah zoom-out terlalu jauh
+      maxZoom: 9,          // zoom-in cukup detail tapi masih ringan
+      maxBounds: ID_BOUNDS,
+      maxBoundsViscosity: 1.0, // “mantul” saat dorong keluar batas
+      worldCopyJump: false,    // jangan lompat ke salinan dunia lain
+    });
+
+    // basemap (bebas ganti)
+    L.tileLayer(
+      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      { maxZoom: 18, attribution: '' }
+    ).addTo(map);
+
+    // fokuskan ke Indonesia
+    map.fitBounds(ID_BOUNDS, { padding: [10, 10] });
+
+    // render marker hanya jika berada di dalam batas Indonesia
+    (mapData||[]).forEach(d=>{
+    const color  = d.ratio>=0.6 ? "#16a34a" : (d.ratio<=0.4 ? "#ef4444" : "#f59e0b");
+      const radius = 6 + Math.sqrt(d.total||0)*2.4;
+      L.circleMarker([d.lat, d.lng], {radius, color, fillColor: color, fillOpacity:0.25, weight:2})
+        .addTo(map)
+        .bindPopup(`<b>${d.prov}</b><br>Pos:${d.pos} | Neg:${d.neg} | Amb:${d.amb}<br>Total:${d.total}`)
+        .on('click', () => {
+          setSpotlightFilter(d.prov);           // filterkan Spotlight ke area itu
+          map.panTo([d.lat, d.lng], {animate:true, duration:0.3});
+        });
+    });
+
+
+
+    // jaga ukuran saat container berubah
+    setTimeout(() => map.invalidateSize(), 100);
+    window.addEventListener('resize', () => map.invalidateSize());
+
+    /* ------------- Trend (YoY → Monthly) ------------- */
+    const baseOpts={responsive:true,maintainAspectRatio:false,animation:false,resizeDelay:0};
+    const ctxTrend=document.getElementById('trendCombo');
+    const titleEl=document.getElementById('trendTitle');
+    const backBtn=document.getElementById('btnBackTrend');
+    let trendChart=null;
+
+    function buildYearConfig(){
+      return { type:'line', data:{ labels:trendYearLabels||[],
+        datasets:[ {label:'Positif',data:trendYearPos||[],borderWidth:2,tension:.3,pointRadius:3},
+                   {label:'Negatif',data:trendYearNeg||[],borderWidth:2,tension:.3,pointRadius:3} ]},
+        options:{...baseOpts,layout:{padding:8},scales:{y:{beginAtZero:true}},plugins:{legend:{display:true}},onClick:handleYearClick} };
+    }
+    function buildMonthConfig(year){
+      const pack=trendMonthByYear?.[year];
+      return { type:'line', data:{ labels:pack?.labels||[],
+        datasets:[ {label:'Positif',data:pack?.pos||[],borderWidth:2,tension:.3,pointRadius:3},
+                   {label:'Negatif',data:pack?.neg||[],borderWidth:2,tension:.3,pointRadius:3} ]},
+        options:{...baseOpts,layout:{padding:8},scales:{y:{beginAtZero:true}},plugins:{legend:{display:true}}} };
+    }
+    function drillToMonth(year){
+      const pack=trendMonthByYear?.[year]; if(!pack) return;
+      titleEl.textContent=`Tren Bulanan: ${year}`; backBtn.style.display='inline-block';
+      if(trendChart) trendChart.destroy(); trendChart=new Chart(ctxTrend, buildMonthConfig(year));
+    }
+    function backToYear(){
+      titleEl.textContent='Tren Per Tahun'; backBtn.style.display='none';
+      if(trendChart) trendChart.destroy(); trendChart=new Chart(ctxTrend, buildYearConfig());
+    }
+    function handleYearClick(evt,elements){
+      if(elements && elements.length){ const idx=elements[0].index; return drillToMonth(trendYearLabels[idx]); }
+      const chart=trendChart, xScale=chart.scales.x, yScale=chart.scales.y;
+      const rect=chart.canvas.getBoundingClientRect(); const x=evt.clientX-rect.left, y=evt.clientY-rect.top;
+      if(y>yScale.bottom && x>=xScale.left && x<=xScale.right){
+        const idx=Math.round(xScale.getValueForPixel(x)); const year=trendYearLabels[idx]; if(year!==undefined) drillToMonth(year);
+      }
+    }
+    backBtn.addEventListener('click', backToYear);
+    if(trendYearLabels && trendYearLabels.length){ trendChart=new Chart(ctxTrend, buildYearConfig()); }
+
+    /* ------------- Stacked Bar ------------- */
+    new Chart(document.getElementById('barProv'),{
+      type:'bar',
+      data:{labels:barLabels,datasets:[
+        {label:'Positif',data:barPos,stack:'s',backgroundColor:'rgba(22,163,74,.95)'},
+        {label:'Negatif',data:barNeg,stack:'s',backgroundColor:'rgba(239,68,68,.95)'},
+        {label:'Ambigu', data:barAmb,stack:'s',backgroundColor:'rgba(245,158,11,.95)'}
+      ]},
+      options:{...baseOpts,layout:{padding:8},scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}}}
+    });
+
+    /* ------------- Consistency Donut (FIX overflow) ------------- */
+    // Plugin teks tengah
+    const centerTextPlugin = {
+      id: 'centerText',
+      afterDraw(chart, _args, opts) {
+        const { ctx, chartArea } = chart;
+        if (!chartArea) return;
+        const text = opts?.text || '';
+        ctx.save();
+        const x = (chartArea.left + chartArea.right) / 2;
+        const y = (chartArea.top + chartArea.bottom) / 2;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#111827';
+        ctx.font = '600 28px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial';
+        ctx.fillText(text, x, y);
+        const sub = opts?.subtext;
+        if (sub) {
+          ctx.font = '400 12px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial';
+          ctx.fillStyle = '#6b7280';
+          ctx.fillText(sub, x, y + 16);
+        }
+        ctx.restore();
+      }
+    };
+    Chart.register(centerTextPlugin);
+
+    function buildConsistency(ok, mid, bad){
+      const total = ok + mid + bad || 1;
+      const agreePct = Math.round((ok * 100) / total);
+
+      if (window.consistObj) window.consistObj.destroy();
+      window.consistObj = new Chart(document.getElementById('consistDonut'),{
+        type:'doughnut',
+        data:{
+          labels:['Sesuai','Meragukan','Tidak Sesuai'],
+          datasets:[{
+            data:[ok, mid, bad],
+            backgroundColor:['#22c55e','#f59e0b','#ef4444'],
+            borderWidth:0,
+            hoverOffset:2
+          }]
+        },
+        options:{
+          responsive:true, maintainAspectRatio:false,
+          layout:{padding:8},              /* <= padding supaya tidak “keluar” */
+          plugins:{
+            legend:{ display:false },
+            centerText:{ text:`${agreePct}%`, subtext:'Sesuai' },
+            tooltip:{ callbacks:{ label:(ctx)=> `${ctx.label}: ${ctx.parsed}` } }
+          },
+          cutout:'68%',                    /* <= sedikit lebih kecil */
+          radius:'95%'                     /* <= batasi radius donut di dalam panel */
+        }
+      });
+
+      document.getElementById('c-ok').textContent  = ok;
+      document.getElementById('c-mid').textContent = mid;
+      document.getElementById('c-bad').textContent = bad;
+    }
+
+    /* ------------- Top mismatches ------------- */
+    function renderMismatches(){
+      const list=document.getElementById('misList'); list.innerHTML='';
+      const sorted=[...rows].sort((a,b)=> a._consistency - b._consistency);
+      sorted.forEach(r=>{
+        const eff=r._label_effective, txt=(r.review||r.memorable||r.one_word||'').toString();
+        const a=document.createElement('div');
+        a.className='list-group-item d-flex justify-content-between align-items-start';
+        a.innerHTML=`
+          <div class="me-2">
+            <div><span class="badge ${badgeFor(eff)}">${eff}</span> &nbsp; <b>${r.rating ?? '-'}</b> • ${r.area || '—'} • ProbPOS ${fmt(r.prob_pos)}</div>
+            <div class="text-muted">${txt.slice(0,120)}${txt.length>120?'…':''}</div>
+          </div>
+          <div class="text-end"><span class="badge bg-danger">${r._consistency}%</span></div>`;
+        list.appendChild(a);
+      });
+    }
+
+    /* ===== Spotlight v2 (robust) ===== */
+    function sentimentPill(label){
+      const L = (label||'AMB').toUpperCase();
+      const cls = L==='POS'?'pos':(L==='NEG'?'neg':'amb');
+      return `<span class="spot-pill ${cls}">${L}</span>`;
+    }
+    function setMeterPercent(pct){
+      const el = document.getElementById('spot-meter');
+      if (el) el.style.width = Math.max(0, Math.min(100, +pct||0)) + '%';
+    }
+
+    function _elsOk(){
+      return !!(document.getElementById('spot-text')
+            && document.getElementById('spot-meta')
+            && document.getElementById('spot-score')
+            && document.getElementById('spot-label')
+            && document.getElementById('spot-meter'));
+    }
+
+    function renderSpotlightAt(idx){
+      if (!_elsOk()) return; // elemen belum ada
+      const fallbackRows = (rows||[]).map(r=>({
+        ...r,
+        _label_effective: r._label_effective ?? (labelFromProb(+r.prob_pos, BEST_THRESHOLD, AMBIG_BAND)),
+        _consistency:     r._consistency     ?? (consistencyPct(r))
+      }));
+      const order = (__SPOT_ORDER__ && __SPOT_ORDER__.length) ? __SPOT_ORDER__ : fallbackRows;
+
+      if (!order.length){
+        document.getElementById('spot-text').textContent='Tidak ada data.';
+        document.getElementById('spot-meta').textContent='—';
+        document.getElementById('spot-score').textContent='—%';
+        document.getElementById('spot-label').innerHTML='';
+        setMeterPercent(0);
+        return;
+      }
+
+      __SPOT_IDX__ = ( (idx%order.length) + order.length ) % order.length;
+      const r = order[__SPOT_IDX__];
+
+      document.getElementById('spot-text').textContent = (r.review||r.memorable||r.one_word||'—');
+      document.getElementById('spot-meta').textContent = `${r.area||'—'} | Rating ${r.rating??'—'} | Prob POS ${fmt(r.prob_pos)}`;
+      document.getElementById('spot-score').textContent = `${r._consistency}%`;
+      document.getElementById('spot-label').innerHTML = sentimentPill(r._label_effective);
+      setMeterPercent(r._consistency);
+      window.__SPOT__ = r;
+    }
+
+    function nextSpotlight(){
+      // jika sedang filter area, hitung siklus
+      if (__SPOT_FILTER__ && __SPOT_CYCLE_LEFT__ > 0){
+        __SPOT_CYCLE_LEFT__ -= 1;
+        if (__SPOT_CYCLE_LEFT__ === 0){
+          // selesai memutar semua item area sekali → auto-clear
+          clearSpotlightFilter();
+          return;
+        }
+      }
+      renderSpotlightAt(__SPOT_IDX__ + 1);
+    }
+
+    function prevSpotlight(){ renderSpotlightAt(__SPOT_IDX__ - 1); }
+
+
+    // ===== Spotlight Filter (auto) =====
+    let __SPOT_FILTER__       = null;   // nama area aktif atau null
+    let __SPOT_FILTER_TIMER__ = null;   // timeout fallback
+    let __SPOT_CYCLE_LEFT__   = 0;      // sisa item sebelum auto-clear
+    const SPOT_TIMEOUT_MS     = 3000;  // fallback auto-clear 3 detik
+
+    function scheduleFilterTimeout(ms = SPOT_TIMEOUT_MS){
+      clearTimeout(__SPOT_FILTER_TIMER__);
+      __SPOT_FILTER_TIMER__ = setTimeout(() => {
+        // fallback auto-clear jika belum habis satu putaran
+        if (__SPOT_FILTER__) clearSpotlightFilter();
+      }, ms);
+    }
+
+    function setSpotlightFilter(areaName){
+      // normalisasi
+      const norm = s => (s||'').toString().trim().toUpperCase();
+      const source = (rows||[]).filter(r => norm(r.area) === norm(areaName));
+
+      // jika tak ada data, biarkan global
+      const list = source.length ? source : rows;
+
+      __SPOT_FILTER__ = source.length ? areaName : null;
+      __SPOT_ORDER__  = buildSpotOrder(list);
+      __SPOT_IDX__    = 0;
+      __SPOT_CYCLE_LEFT__ = __SPOT_FILTER__ ? __SPOT_ORDER__.length : 0;
+
+      // info kecil (tanpa tombol)
+      const chip = document.getElementById('spotFilterChip');
+      if (chip){
+        if (__SPOT_FILTER__){
+          chip.style.display = 'inline-block';
+
+          chip.textContent   = `Daerah: ${areaName}`;
+        }else{
+          chip.style.display = 'none';
+        }
+      }
+
+      renderSpotlightAt(0);
+      startSpotlightAuto();          // autoplay tetap jalan
+      if (__SPOT_FILTER__) scheduleFilterTimeout();  // pasang fallback timer
+    }
+
+    function clearSpotlightFilter(){
+      __SPOT_FILTER__ = null;
+      __SPOT_CYCLE_LEFT__ = 0;
+      clearTimeout(__SPOT_FILTER_TIMER__);
+      __SPOT_FILTER_TIMER__ = null;
+
+      const chip = document.getElementById('spotFilterChip');
+      if (chip) chip.style.display = 'none';
+
+      __SPOT_ORDER__ = buildSpotOrder(rows);
+      __SPOT_IDX__   = 0;
+      renderSpotlightAt(0);
+      startSpotlightAuto();
+    }
+
+
+
+    let __SPOT_TIMER__ = null;
+    function startSpotlightAuto(ms=1200){
+      stopSpotlightAuto();
+      __SPOT_TIMER__ = setInterval(nextSpotlight, ms);
+      const b=document.getElementById('btnPlay'); if(b) b.textContent='❚❚';
+    }
+    function stopSpotlightAuto(){
+      if (__SPOT_TIMER__) { clearInterval(__SPOT_TIMER__); __SPOT_TIMER__=null; }
+      const b=document.getElementById('btnPlay'); if(b) b.textContent='▶';
+    }
+    function toggleSpotlightAuto(){ (__SPOT_TIMER__?stopSpotlightAuto:startSpotlightAuto)(); }
+
+    /* Hook tombol */
+    document.getElementById('btnPrev')?.addEventListener('click', ()=>{ prevSpotlight(); stopSpotlightAuto(); });
+    document.getElementById('btnNext')?.addEventListener('click', ()=>{ nextSpotlight(); stopSpotlightAuto(); });
+    document.getElementById('btnPlay')?.addEventListener('click', toggleSpotlightAuto);
+    document.getElementById('btnPredict')?.addEventListener('click', ()=>{
+      const r=window.__SPOT__; if(!r) return;
+      r._consistency=consistencyPct(r);
+      document.getElementById('spot-score').textContent=`${r._consistency}%`;
+      setMeterPercent(r._consistency);
+    });
+
+    /* Hover pause/resume */
+    document.querySelector('.spotlight')?.addEventListener('mouseenter', stopSpotlightAuto);
+    document.querySelector('.spotlight')?.addEventListener('mouseleave', ()=> startSpotlightAuto());
+
+
+    /* ------------- Bullet gauge ------------- */
+    const gaugeNeedle = {
+      id: 'gaugeNeedle',
+      afterDatasetsDraw(chart, args, cfg) {
+        const val = cfg?.value ?? 0;       // 0..100
+        const color = cfg?.color || '#111';
+        const { ctx, scales } = chart;
+        if (!scales?.x) return;
+        const x = scales.x.getPixelForValue(val);
+        const yTop = scales.y.top + 6;
+        const yMid = (scales.y.top + scales.y.bottom) / 2;
+        const yBot = scales.y.bottom - 6;
+        ctx.save();
+        ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x, yTop); ctx.lineTo(x, yBot); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, yMid, 4, 0, 2*Math.PI); ctx.fill();
+        ctx.restore();
+      }
+    };
+    Chart.register(gaugeNeedle);
+
+    function buildAgreementGauge(pct){
+      const ctx = document.getElementById('agreeGauge');
+      if (!ctx) return;
+      const redTo=40, amberTo=70, greenTo=100;
+      const bgData=[redTo, amberTo-redTo, greenTo-amberTo];
+      if (window._agreeGauge) window._agreeGauge.destroy();
+      window._agreeGauge = new Chart(ctx, {
+        type:'bar',
+        data:{
+          labels:[''],
+          datasets:[
+            {data:bgData, backgroundColor:['#ef4444','#f59e0b','#16a34a'], stack:'bg', barPercentage:0.5, categoryPercentage:0.9},
+            {data:[0], stack:'fg', backgroundColor:'transparent'}
+          ]
+        },
+        options:{
+          responsive:true, maintainAspectRatio:false, animation:false, indexAxis:'y',
+          plugins:{ legend:{display:false}, tooltip:{enabled:false}, gaugeNeedle:{value:pct, color:'#111827'} },
+          scales:{
+            x:{min:0, max:100, grid:{display:false}, ticks:{callback:(v)=> v%10===0?v:'', font:()=>({weight:'600'})}},
+            y:{grid:{display:false}, ticks:{display:false}}
+          }
+        }
+      });
+      document.getElementById('agreePctLabel').textContent = `${pct}%`;
+    }
+
+    function buildSpotOrder(sourceRows){
+    const base = [...(sourceRows||[])].map(r => ({
+      ...r,
+      _label_effective: r._label_effective ?? labelFromProb(+r.prob_pos, BEST_THRESHOLD, AMBIG_BAND),
+      _consistency:     r._consistency     ?? consistencyPct(r)
+    }));
+    const sorted = base.sort((a,b)=> (a._consistency||0) - (b._consistency||0));
+    const onlyIssues = sorted.filter(r => (r._consistency||0) < 80);
+    return onlyIssues.length ? onlyIssues : sorted;
+    }
+
+
+
+    /* ------------- INIT ------------- */
+    (function init(){
+      const summary=prepareRows();
+      buildConsistency(summary.ok, summary.mid, summary.bad);
+      renderMismatches();
+      buildAgreementGauge(summary.agreePct);
+
+      __SPOT_ORDER__ = buildSpotOrder(rows);
+      __SPOT_IDX__ = 0;
+      renderSpotlightAt(__SPOT_IDX__);
+      startSpotlightAuto();
+
+      if (!rows?.length) console.warn('Spotlight: rows kosong. Cek rows_json di view.');
+
+      
+    })();
+  </script>
+</body>
+</html>

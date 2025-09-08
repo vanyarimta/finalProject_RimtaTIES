@@ -1,0 +1,13 @@
+{% extends "rakerwil/base.html" %}
+{% block title %}Login Admin{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto bg-white rounded-xl p-6 shadow-sm">
+  <h1 class="text-xl font-semibold mb-4">Login Admin</h1>
+  <form method="post" class="space-y-3">
+    {% csrf_token %}
+    <input class="w-full border rounded px-3 py-2" name="username" placeholder="Username" required>
+    <input class="w-full border rounded px-3 py-2" type="password" name="password" placeholder="Password" required>
+    <button class="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700">Masuk</button>
+  </form>
+</div>
+{% endblock %}

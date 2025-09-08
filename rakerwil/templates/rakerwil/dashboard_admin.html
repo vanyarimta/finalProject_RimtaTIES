@@ -1,0 +1,124 @@
+{% load static %}
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Admin Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+  <script src="https://cdn.jsdelivr.net/npm/wordcloud@1.2.2/src/wordcloud2.js"></script>
+  <style>
+    :root{
+      --bg:#f6f7fb; --card:#ffffff; --shadow:0 10px 28px rgba(17,24,39,.06);
+      --green:#16a34a; --red:#ef4444; --amber:#f59e0b;
+    }
+    body{background:var(--bg)}
+    .heading{
+      font-weight:900; letter-spacing:.2px; margin-bottom:1rem;
+      background:linear-gradient(90deg,#0ea5e9 0%, #2563eb 60%, #7c3aed 100%);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+    }
+    .card-stat{background:var(--card);box-shadow:var(--shadow);border-radius:14px;padding:16px}
+    .card-stat h2{font-weight:800;margin:0}
+    .panel{background:var(--card);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+    #map{height:420px;border-radius:12px}
+    .wc-box{height:320px;border:1px dashed #e3e3e3;border-radius:10px;background:#fff}
+    .legend{
+      position:absolute; right:14px; bottom:14px; background:#fff; border-radius:10px; box-shadow:var(--shadow);
+      padding:10px 12px; font-size:.9rem
+    }
+    .legend .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px}
+  </style>
+</head>
+<body class="container py-4">
+  <h1 class="heading">Admin Dashboard</h1>
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-3"><div class="card-stat"><div>Total Responses</div><h2>{{ cards.total }}</h2></div></div>
+    <div class="col-md-3"><div class="card-stat"><div>Positif</div><h2 class="text-success">{{ cards.pos }}</h2></div></div>
+    <div class="col-md-3"><div class="card-stat"><div>Negatif</div><h2 class="text-danger">{{ cards.neg }}</h2></div></div>
+    <div class="col-md-3"><div class="card-stat"><div>Avg Rating</div><h2>{{ cards.avg_rating }}</h2></div></div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6 position-relative">
+      <div class="panel">
+        <div class="d-flex justify-content-between">
+          <h5 class="mb-2">Sentimen per Provinsi (Peta)</h5>
+          <small>Hijau=Positif, Merah=Negatif, Kuning=Ambigu</small>
+        </div>
+        <div id="map"></div>
+        <div class="legend">
+          <div><span class="dot" style="background:#16a34a"></span>Positif</div>
+          <div><span class="dot" style="background:#ef4444"></span>Negatif</div>
+          <div><span class="dot" style="background:#f59e0b"></span>Ambigu</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="panel">
+        <h5 class="mb-2">Tren Sentimen per Tanggal</h5>
+        <canvas id="trend"></canvas>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="panel">
+        <h5 class="mb-2">Word Cloud — POS</h5>
+        <div id="wc-pos" class="wc-box"></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="panel">
+        <h5 class="mb-2">Word Cloud — NEG</h5>
+        <div id="wc-neg" class="wc-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const mapData   = {{ map_data_json|safe }};
+    const trendLbl  = {{ trend_labels_json|safe }};
+    const trendPos  = {{ trend_pos_json|safe }};
+    const trendNeg  = {{ trend_neg_json|safe }};
+    const wcPosList = {{ wc_pos_json|safe }};
+    const wcNegList = {{ wc_neg_json|safe }};
+
+    // Map
+    const map = L.map('map').setView([-2.5,118], 4.6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18}).addTo(map);
+
+    mapData.forEach(d=>{
+      const ratio = d.ratio;
+      const color = ratio>=0.6 ? "#16a34a" : (ratio<=0.4 ? "#ef4444" : "#f59e0b");
+      const total = d.total;
+      const radius = 8 + Math.sqrt(total)*3;
+      const circle = L.circleMarker([d.lat, d.lng], {
+        radius: radius, color: color, fillColor: color, fillOpacity: 0.25, weight: 2
+      }).addTo(map);
+      circle.bindPopup(
+        `<b>${d.prov}</b><br>Pos: ${d.pos} | <span style="color:#ef4444">Neg: ${d.neg}</span> | <span style="color:#f59e0b">Amb: ${d.amb}</span><br>`+
+        `Rasio POS: ${(ratio*100).toFixed(0)}%<br>Total: ${d.total}`
+      );
+    });
+
+    // Trend
+    new Chart(document.getElementById('trend'), {
+      type: 'line',
+      data: {
+        labels: trendLbl,
+        datasets: [
+          {label:'Positif', data: trendPos, tension:.3, borderWidth:2},
+          {label:'Negatif', data: trendNeg, tension:.3, borderWidth:2},
+        ]
+      },
+      options: {responsive:true, plugins:{legend:{position:'top'}}, scales:{y:{beginAtZero:true}}}
+    });
+
+    // Word Cloud
+    WordCloud(document.getElementById('wc-pos'), { list: wcPosList, gridSize: 8, weightFactor: 3, color: '#16a34a' });
+    WordCloud(document.getElementById('wc-neg'), { list: wcNegList, gridSize: 8, weightFactor: 3, color: '#ef4444' });
+  </script>
+</body>
+</html>
